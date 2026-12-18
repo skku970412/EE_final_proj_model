@@ -1,56 +1,35 @@
-# 차량 번호판 YOLOv8 프로젝트
+# 한국 차량 번호판 · YOLOv8 학습과 OCR 실험
 
-이 디렉터리는 한국 차량 번호판 탐지를 위한 YOLOv8 기반 프로젝트입니다.  
-모델 가중치(`runs/license_plate_yolov8n/weights/best.pt`)는 포함하지 않지만, 동일한 설정으로 재학습할 수 있는 코드와 안내를 제공합니다.
+번호판 위치를 찾는 모델을 학습하고, 검출 영역을 잘라 기울기를 보정한 뒤 문자를 읽습니다. [저장된 예시 결과](out_demo/)에서 원본 영역과 보정된 이미지를 비교할 수 있습니다.
 
-## 1. 환경 준비
+| 단계 | 코드 또는 출력 |
+| --- | --- |
+| 검출기 학습 | [train_license_plate.py](train_license_plate.py) |
+| 문자 인식까지 실행 | [e2e_korean_plate.py](e2e_korean_plate.py) |
+| 번호판 영역과 기울기 확인 | [크롭](out_demo/crops/) · [수평 보정](out_demo/flats/) |
+| 인식 결과 검토 | [시각화](out_demo/annotated/) · [CSV](out_demo/results.csv) |
 
-```bash
-python -m venv venv
-source venv/bin/activate  # Windows: venv\Scripts\activate
-pip install --upgrade pip
-pip install -r requirements.txt
+## 검출기 학습
+
+학습 데이터와 가중치는 별도로 준비합니다. [학습 스크립트](train_license_plate.py)는 학습 전에 초기 가중치 파일과 데이터 YAML의 존재 여부를 확인합니다.
+
+```sh
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python train_license_plate.py --model yolov8n.pt --data "../Korea Car License Plate/data.yaml" --epochs 100 --batch 16 --imgsz 640
 ```
 
-## 2. 데이터셋 경로
+데이터 YAML의 학습·검증 이미지 경로를 실제 데이터 위치에 맞추세요. 모델과 YAML의 상대 경로는 스크립트가 있는 디렉터리를 기준으로 해석합니다.
 
-1. [Roboflow Korea Car License Plate Dataset](https://universe.roboflow.com/yolov8-uv8pz/korea-car-license-plate-ptpzh/dataset/1)에 접속해 `YOLOv8` 포맷으로 다운로드합니다.
-2. 압축을 해제한 뒤 디렉터리를 `Korea Car License Plate/` 이름으로 저장소와 같은 상위 경로에 배치합니다. 예를 들어, 이 프로젝트가 `llama_young/차량번호판인식_yolov8/`에 있다면 데이터셋은 `llama_young/Korea Car License Plate/`에 위치해야 합니다.
+## 한 장씩 결과 확인하기
 
-`Korea Car License Plate/` 폴더가 이 디렉터리와 같은 상위 경로(`/home/work/llama_young`) 안에 위치해야 합니다.  
-데이터 구성은 `Korea Car License Plate/data.yaml`을 참고하세요.
+Tesseract와 한국어·영어 언어 데이터를 준비합니다. 아래 `--weights` 값은 학습 출력 경로에 맞춰 바꾸세요.
 
-```
-llama_young/
-├─ Korea Car License Plate/
-│  ├─ train/
-│  ├─ valid/
-│  ├─ test/
-│  └─ data.yaml
-└─ 차량번호판인식_yolov8/
-   ├─ requirements.txt
-   ├─ train_license_plate.py
-   └─ ...
+```sh
+python e2e_korean_plate.py --image samples/example.jpg --weights runs/license_plate_yolov8n/weights/best.pt --device cpu --out out_local
 ```
 
-## 3. 학습 실행
+여러 파일을 처리할 때는 `--image` 대신 `--dir samples`를 사용합니다. 박스가 비어 있으면 검출 임곗값 `--conf`를, 위치가 맞는데 문자가 틀리면 보정 이미지와 `--lang` 설정을 확인합니다.
 
-```bash
-python train_license_plate.py \
-    --epochs 100 \
-    --batch 16 \
-    --imgsz 640 \
-    --device 0  # GPU 사용 시
-```
-
-- 기본 모델: `yolov8n.pt`
-- 기본 데이터: `../Korea Car License Plate/data.yaml`
-- 학습 결과: `runs/license_plate_yolov8n/`
-
-필요에 따라 `--model`, `--project`, `--name` 등을 조정하세요.
-
-## 4. 노트북
-
-- `license_plate_demo copy.ipynb' 번호판 읽어주는예제
-
-노트북 실행 시에는 `venv`를 커널로 등록하거나, 1번 셀에서 제공하는 경로 설정 코드를 실행하여 패키지를 불러오세요.
+[학습 노트북](model_trainin.ipynb) · [CPU 추론 노트북](license_plate_filtered_cpu.ipynb) · [실행 예시](실행예시.md)
